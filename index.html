@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ma liste</title>
+<meta name="description" content="Une to-do simple, intuitive, permettant de garder un oeil sur toutes vos tâches ponctuelles et récurrentes.">
+<meta name="theme-color" content="#EDF2EE">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ma liste">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap">
+<style>
+/* Layout : une colonne calme ; la mascotte vit à gauche de la liste (sticky) sur grand écran, en tête sur téléphone. Thème clair volontaire. */
+:root{
+  color-scheme:light;
+  --bg:#EDF2EE; --surface:#FBFCFA; --ink:#1E3530; --muted:#5B716A; --line:#D3DFD8;
+  --leaf:#3F7D62; --leaf-ink:#FFFFFF; --leaf-soft:#DCEBE2;
+  --sun:#F0BE4C; --sun-soft:#FFF4D6; --late:#AE5038; --late-soft:#F8E4DD;
+  --display:"Fredoka","Trebuchet MS",system-ui,sans-serif;
+  --body:"Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:14px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;
+  background-image:radial-gradient(1200px 500px at 15% -10%,#F6FAF4 0%,transparent 60%);min-height:100vh;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.wrap{max-width:920px;margin:0 auto;padding-block:28px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
+@media (max-width:720px){.wrap{grid-template-columns:minmax(0,1fr);gap:18px;padding-block:18px 56px}}
+
+/* Mascotte */
+.mascot{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;align-items:center;gap:10px}
+.bubble{position:relative;background:var(--surface);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px;
+  font-size:15px;line-height:1.45;width:100%;box-shadow:0 6px 18px -12px rgba(30,53,48,.35)}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-9px;width:16px;height:16px;background:var(--surface);
+  border-right:1.5px solid var(--line);border-bottom:1.5px solid var(--line);transform:translateX(-50%) rotate(45deg)}
+.bubble p{margin:0}
+.bubble p + p{margin-top:8px}
+.bubble strong{font-weight:700}
+.monkey-btn{background:none;border:0;padding:0;cursor:pointer;border-radius:50%;line-height:0}
+.monkey-btn:focus-visible{outline:3px solid var(--leaf);outline-offset:4px}
+.monkey{width:170px;height:auto;overflow:visible}
+.hint{font-size:12.5px;color:var(--muted);margin:0}
+@media (max-width:720px){
+  .mascot{position:static;flex-direction:row-reverse;align-items:flex-end;gap:6px}
+  .monkey{width:96px}
+  .bubble{flex:1;min-width:0;font-size:14.5px}
+  .bubble::after{left:-9px;right:auto;bottom:22px;transform:rotate(135deg)}
+  .hint{display:none}
+}
+.monkey .eye{transform-box:fill-box;transform-origin:center;animation:blink 5.5s infinite}
+.monkey .tail{transform-box:view-box;transform-origin:134px 176px;animation:sway 4s ease-in-out infinite}
+.monkey.hop{animation:hop .55s ease}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes sway{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg)}}
+@keyframes hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-10px)}}
+@media (prefers-reduced-motion:reduce){.monkey .eye,.monkey .tail,.monkey.hop{animation:none}}
+
+/* En-tête */
+h1{font-family:var(--display);font-weight:600;font-size:clamp(28px,5vw,36px);line-height:1.1;margin:0;text-wrap:balance;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:4px 0 0;font-size:15px}
+.main{min-width:0;display:flex;flex-direction:column;gap:22px}
+
+/* Ajout */
+.add{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:10px}
+.add-row{display:flex;gap:8px}
+.add-row input{flex:1;min-width:0}
+input[type=text],input[type=number],input[type=date],select,textarea{
+  font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{resize:vertical;min-height:64px}
+.add-row input[type=text]{border-color:transparent;background:transparent;font-size:17px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--leaf);outline-offset:1px;border-color:var(--leaf)}
+.btn{font:inherit;font-weight:700;border-radius:10px;border:1.5px solid transparent;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn-primary{background:var(--leaf);color:var(--leaf-ink)}
+.btn-primary:hover{filter:brightness(1.07)}
+.btn-ghost{background:transparent;color:var(--muted);border-color:var(--line)}
+.btn-ghost:hover{color:var(--ink)}
+.btn-danger{background:transparent;color:var(--late);border-color:var(--late-soft)}
+.btn-danger.armed{background:var(--late);color:#fff}
+.btn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.btn:disabled{opacity:.5;cursor:default}
+.opts{display:grid;gap:12px;padding:4px 4px 6px}
+.opts[hidden]{display:none}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>span,.lbl{font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.seg{display:inline-flex;background:var(--bg);border-radius:12px;padding:4px;gap:4px;width:max-content;max-width:100%}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:block;padding:8px 14px;border-radius:9px;font-weight:600;font-size:14.5px;color:var(--muted)}
+.seg input:checked + span{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(30,53,48,.15)}
+.seg input:focus-visible + span{outline:2px solid var(--leaf)}
+.freq{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.freq input{width:76px}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.checks{display:flex;gap:18px;flex-wrap:wrap}
+.check{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--leaf)}
+.more{background:none;border:0;color:var(--leaf);font:inherit;font-weight:700;font-size:14px;cursor:pointer;padding:2px 4px;align-self:flex-start}
+.more:focus-visible{outline:2px solid var(--leaf);border-radius:6px}
+
+/* Filtres */
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.chip-f{font:inherit;font-size:14px;font-weight:600;background:transparent;border:1.5px solid var(--line);color:var(--muted);border-radius:999px;padding:6px 14px;cursor:pointer;min-height:36px}
+.chip-f[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.chip-f:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+
+/* Sections & tâches */
+section h2{font-family:var(--display);font-weight:500;font-size:19px;margin:0 0 8px;display:flex;align-items:baseline;gap:8px}
+section h2 .count{font-family:var(--body);font-size:13px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.list{list-style:none;margin:0;padding:0;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);overflow:hidden}
+.list li + li{border-top:1px solid var(--line)}
+.task{display:flex;align-items:flex-start;gap:12px;padding:12px 14px}
+.tick{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--leaf);background:transparent;cursor:pointer;margin-top:1px;display:grid;place-items:center;color:transparent;transition:background .15s}
+.tick:hover{background:var(--leaf-soft)}
+.tick:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.tick svg{width:14px;height:14px}
+.done .tick,.checked .tick{background:var(--leaf);color:#fff}
+.checked .tick:hover,.done .tick:hover{background:var(--leaf-soft);color:var(--leaf)}
+.body{flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.body:focus-visible{outline:2px solid var(--leaf);outline-offset:4px;border-radius:6px}
+.title{font-weight:600;font-size:16px;overflow-wrap:anywhere}
+.done .title{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.tag{font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--bg);color:var(--muted);white-space:nowrap}
+.tag.rec{background:var(--leaf-soft);color:var(--leaf)}
+.tag.late{background:var(--late-soft);color:var(--late)}
+.tag.today{background:var(--sun-soft);color:#7A5A12}
+.tag.star{background:var(--sun-soft);color:#7A5A12}
+.note{font-size:14px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.empty-line{padding:14px;color:var(--muted);font-size:14.5px;margin:0}
+details.donebox summary,details.settings summary{cursor:pointer;font-family:var(--display);font-weight:500;font-size:17px;color:var(--muted);list-style:none;display:flex;gap:8px;align-items:baseline}
+details.donebox summary::-webkit-details-marker,details.settings summary::-webkit-details-marker{display:none}
+details.donebox summary::before,details.settings summary::before{content:"›";display:inline-block;transition:transform .15s}
+details.donebox[open] summary::before,details.settings[open] summary::before{transform:rotate(90deg)}
+details.donebox .list{margin-top:8px}
+
+/* Réglages & sauvegarde */
+.settings-body{margin-top:8px;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:14px}
+.settings-body p{margin:0;font-size:14.5px;color:var(--muted)}
+.settings-row{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Éditeur et accueil */
+.overlay{position:fixed;inset:0;background:rgba(30,53,48,.35);display:grid;place-items:end center;z-index:20;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.sheet{background:var(--surface);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;gap:14px;max-height:92vh;overflow:auto}
+@media (min-width:721px){.overlay{place-items:center}.sheet{border-radius:18px;padding-bottom:18px}}
+.sheet h3{font-family:var(--display);font-weight:600;font-size:20px;margin:0}
+.sheet p{margin:0;color:var(--muted)}
+.sheet-actions{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.sheet-actions div{display:flex;gap:8px}
+.welcome-monkey{width:84px;align-self:center;line-height:0}
+.welcome-monkey svg{width:100%;height:auto}
+
+/* Toast */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);
+  border-radius:12px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;font-weight:600;z-index:30;max-width:calc(100% - 32px)}
+.toast button{background:transparent;color:var(--sun);border:0;font:inherit;font-weight:700;cursor:pointer;padding:6px 8px;border-radius:8px}
+.toast button:focus-visible{outline:2px solid var(--sun)}
+.status{font-size:13.5px;color:var(--muted);margin:0}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <aside class="mascot" aria-label="Ton compagnon">
+    <div class="bubble" id="bubble" role="status" aria-live="polite"><p>Je prépare ta liste…</p></div>
+    <button class="monkey-btn" id="monkeyBtn" type="button" aria-label="Demander de l'aide au singe">
+      <svg class="monkey" id="monkey" viewBox="0 0 210 214" aria-hidden="true">
+    <path class="tail" d="M134 176c24 6 44-4 46-28 2-18 12-26 22-20 6 4 4 12-2 12" fill="none" stroke="#8B5A30" stroke-width="7.5" stroke-linecap="round"/>
+    <ellipse cx="100" cy="162" rx="40" ry="38" fill="#8B5A30"/>
+    <ellipse cx="68" cy="184" rx="24" ry="16" transform="rotate(-18 68 184)" fill="#8B5A30"/>
+    <ellipse cx="132" cy="184" rx="24" ry="16" transform="rotate(18 132 184)" fill="#8B5A30"/>
+    <ellipse cx="58" cy="194" rx="14" ry="12" fill="#F0C796"/>
+    <ellipse cx="142" cy="194" rx="14" ry="12" fill="#F0C796"/>
+    <g fill="#F0C796"><circle cx="48" cy="202" r="5"/><circle cx="56" cy="205" r="5"/><circle cx="65" cy="204" r="5"/><circle cx="152" cy="202" r="5"/><circle cx="144" cy="205" r="5"/><circle cx="135" cy="204" r="5"/></g>
+    <ellipse cx="85" cy="170" rx="10" ry="20" transform="rotate(8 85 170)" fill="#7E5029"/>
+    <ellipse cx="115" cy="170" rx="10" ry="20" transform="rotate(-8 115 170)" fill="#7E5029"/>
+    <ellipse cx="88" cy="190" rx="9" ry="7" fill="#F0C796"/>
+    <ellipse cx="112" cy="190" rx="9" ry="7" fill="#F0C796"/>
+    <circle cx="40" cy="84" r="23" fill="#8B5A30"/>
+    <circle cx="40" cy="84" r="14" fill="#F0C796"/>
+    <circle cx="160" cy="84" r="23" fill="#8B5A30"/>
+    <circle cx="160" cy="84" r="14" fill="#F0C796"/>
+    <circle cx="100" cy="76" r="57" fill="#8B5A30"/>
+    <g fill="#F0C796"><circle cx="79" cy="78" r="25"/><circle cx="121" cy="78" r="25"/><ellipse cx="100" cy="106" rx="42" ry="27"/></g>
+    <g class="eye"><circle cx="81" cy="86" r="7" fill="#1F120A"/><circle cx="83.4" cy="83.6" r="2.2" fill="#fff"/></g>
+    <g class="eye"><circle cx="119" cy="86" r="7" fill="#1F120A"/><circle cx="121.4" cy="83.6" r="2.2" fill="#fff"/></g>
+    <ellipse cx="100" cy="100" rx="4.6" ry="3.2" fill="#3F2413"/>
+    <path d="M91 110c5 6 13 6 18 0" fill="none" stroke="#3F2413" stroke-width="2.6" stroke-linecap="round"/>
+    </svg>
+    </button>
+    <p class="hint">Touche-moi si tu as besoin d'aide.</p>
+  </aside>
+
+  <main class="main">
+    <header>
+      <h1>Ma liste</h1>
+      <p class="sub" id="dateLine"></p>
+    </header>
+
+    <form class="add" id="addForm" autocomplete="off">
+      <div class="add-row">
+        <input type="text" id="add-title" placeholder="Ajouter une tâche…" aria-label="Nouvelle tâche" maxlength="160">
+        <button class="btn btn-primary" type="submit" id="addBtn">Ajouter</button>
+      </div>
+      <button type="button" class="more" id="moreBtn" aria-expanded="false" aria-controls="add-opts">+ Options (récurrence, durée…)</button>
+      <div class="opts" id="add-opts" hidden></div>
+    </form>
+
+    <div class="filters" role="group" aria-label="Filtrer">
+      <button class="chip-f" type="button" data-f="all" aria-pressed="true">Tout</button>
+      <button class="chip-f" type="button" data-f="once" aria-pressed="false">Ponctuelles</button>
+      <button class="chip-f" type="button" data-f="rec" aria-pressed="false">Récurrentes</button>
+      <button class="chip-f" type="button" data-f="duo" aria-pressed="false">À deux</button>
+    </div>
+
+    <section aria-labelledby="h-now">
+      <h2 id="h-now">À faire <span class="count" id="c-now"></span></h2>
+      <ul class="list" id="l-now"><li><p class="empty-line">Chargement…</p></li></ul>
+    </section>
+
+    <section aria-labelledby="h-later" id="s-later" hidden>
+      <h2 id="h-later">Plus tard <span class="count" id="c-later"></span></h2>
+      <ul class="list" id="l-later"></ul>
+    </section>
+
+    <details class="donebox" id="s-done" hidden>
+      <summary>Fait <span class="count" id="c-done"></span></summary>
+      <ul class="list" id="l-done"></ul>
+    </details>
+
+    <details class="settings" id="s-settings">
+      <summary>Réglages et sauvegarde</summary>
+      <div class="settings-body">
+        <p>Ta liste est enregistrée automatiquement sur cet appareil, et nulle part ailleurs. Exporte une sauvegarde de temps en temps : elle te permettra de retrouver tes tâches si tu changes de téléphone ou si tu effaces les données de ton navigateur.</p>
+        <div class="settings-row">
+          <button type="button" class="btn btn-primary" id="exportBtn">Exporter ma liste</button>
+          <button type="button" class="btn btn-ghost" id="importBtn">Importer une sauvegarde</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+        </div>
+        <div class="settings-row">
+          <button type="button" class="btn btn-ghost" id="renameBtn">Changer de prénom</button>
+        </div>
+      </div>
+    </details>
+
+    <p class="status" id="status" hidden></p>
+  </main>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <form class="sheet" id="editForm" role="dialog" aria-modal="true" aria-labelledby="ed-h" autocomplete="off">
+    <h3 id="ed-h">Modifier la tâche</h3>
+    <div class="field"><span>Tâche</span><input type="text" id="ed-title" maxlength="160" required></div>
+    <div class="opts" id="ed-opts"></div>
+    <div class="sheet-actions">
+      <button type="button" class="btn btn-danger" id="ed-del">Supprimer</button>
+      <div><button type="button" class="btn btn-ghost" id="ed-cancel">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="welcome" hidden>
+  <form class="sheet" id="welcomeForm" role="dialog" aria-modal="true" aria-labelledby="wel-h" autocomplete="off">
+    <div class="welcome-monkey" id="welMonkey" aria-hidden="true"></div>
+    <h3 id="wel-h">Bienvenue dans Ma liste !</h3>
+    <p>Comment veux-tu que je t'appelle ? Ton prénom reste sur cet appareil.</p>
+    <div class="field"><span>Prénom</span><input type="text" id="wel-name" maxlength="40" autocomplete="given-name" placeholder="Ton prénom"></div>
+    <div class="sheet-actions">
+      <button type="button" class="btn btn-ghost" id="wel-skip">Passer</button>
+      <button type="submit" class="btn btn-primary">C'est parti</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" hidden><span id="toastMsg"></span><button type="button" id="toastUndo">Annuler</button></div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const CHECK='<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let tasks=[], loaded=false, filter="all", editingId=null, transient=null, helpOpen=false;
+
+/* ---------- stockage local (sur l'appareil de chaque personne) ---------- */
+const KEY="maliste.tasks.v1", NAME_KEY="maliste.name";
+function readJSON(k,fallback){try{const v=localStorage.getItem(k);return v==null?fallback:JSON.parse(v);}catch(_){return fallback;}}
+function loadTasks(){const r=readJSON(KEY,[]);return Array.isArray(r)?r.filter(t=>t&&typeof t.id==="string"&&typeof t.title==="string"):[];}
+function saveTasks(arr){try{localStorage.setItem(KEY,JSON.stringify(arr));}
+  catch(e){const err=new Error("save");err.code=e&&(e.name==="QuotaExceededError"||e.code===22)?"quota_exceeded":"save_failed";throw err;}}
+const newId=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+function commit(next){saveTasks(next);tasks=next;render();}
+function run(fn){try{fn();return Promise.resolve();}catch(e){return Promise.reject(e);}}
+const col={
+  add(doc){return run(()=>commit([...tasks,{id:newId(),...doc}]));},
+  doc(id){return{
+    update(p){return run(()=>commit(tasks.map(t=>t.id===id?{...t,...p}:t)));},
+    set(d){return run(()=>{const o={id,...d};commit(tasks.some(t=>t.id===id)?tasks.map(t=>t.id===id?o:t):[...tasks,o]);});},
+    delete(){return run(()=>commit(tasks.filter(t=>t.id!==id)));}
+  };}
+};
+function getName(){try{return localStorage.getItem(NAME_KEY);}catch(_){return null;}}
+function setName(n){try{localStorage.setItem(NAME_KEY,n);}catch(_){}}
+
+/* ---------- dates ---------- */
+const pad=n=>String(n).padStart(2,"0");
+const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const today=()=>iso(new Date());
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+function addInt(s,every,unit){const d=parse(s);every=Math.max(1,every|0);
+  if(unit==="day")d.setDate(d.getDate()+every);
+  else if(unit==="week")d.setDate(d.getDate()+7*every);
+  else{const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+every);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));}
+  return iso(d);}
+const mondayOf=s=>{const d=parse(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return iso(d)};
+const firstOf=s=>s.slice(0,8)+"01";
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const hasLimit=t=>t.kind==="recurring"&&!!t.limit&&(t.unit==="week"||t.unit==="month");
+const nextDue=t=>!t.lastDone?(t.createdAt||today()):(t.unit==="week"?addInt(mondayOf(t.lastDone),t.every,"week"):(t.unit==="month"&&hasLimit(t))?addInt(firstOf(t.lastDone),t.every,"month"):addInt(t.lastDone,t.every,t.unit));
+/* Date limite d'une récurrente pour son cycle en cours (null si aucune limite) */
+function deadlineOf(t){if(!hasLimit(t))return null;const start=nextDue(t);
+  if(t.unit==="week"){let d=addDays(mondayOf(start),t.limit-1);if(d<start)d=addDays(d,7);return d;}
+  const dm=s=>{const x=parse(s);const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();x.setDate(Math.min(t.limit,last));return iso(x)};
+  let d=dm(start);if(d<start)d=dm(addInt(firstOf(start),1,"month"));return d;}
+const JOURS=["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const longDate=s=>{const d=parse(s);return JOURS[d.getDay()]+" "+d.getDate()+" "+MOIS[d.getMonth()]};
+const shortDate=s=>{const d=parse(s);return pad(d.getDate())+"/"+pad(d.getMonth()+1)};
+function freqLabel(t){const n=t.every||1,u=t.unit||"week";
+  if(n===1)return u==="day"?"Chaque jour":u==="week"?"Chaque semaine":"Chaque mois";
+  return u==="day"?"Tous les "+n+" jours":u==="week"?"Toutes les "+n+" semaines":"Tous les "+n+" mois";}
+function limitLabel(t){if(!hasLimit(t))return "";return t.unit==="week"?" · au plus tard le "+JOURS[t.limit%7]:" · au plus tard le "+t.limit+(t.limit===1?"er":"")+" du mois";}
+function whenTag(due){const d=diff(today(),due);
+  if(d<0)return{cls:"late",txt:"En retard de "+(-d)+" j"};
+  if(d===0)return{cls:"today",txt:"Aujourd'hui"};
+  if(d===1)return{cls:"",txt:"Demain"};
+  if(d<7)return{cls:"",txt:"Dans "+d+" j"};
+  return{cls:"",txt:"Le "+shortDate(due)};}
+const EFFORT={short:"Rapide",medium:"~1 h",long:"2 h et +"};
+
+/* ---------- options form (shared) ---------- */
+function optsHTML(p){return `
+  <div class="field"><span class="lbl">Type</span>
+    <div class="seg" role="radiogroup" aria-label="Type de tâche">
+      <label><input type="radio" name="${p}-kind" id="${p}-kind-once" value="once" checked><span>Ponctuelle</span></label>
+      <label><input type="radio" name="${p}-kind" id="${p}-kind-rec" value="recurring"><span>Récurrente</span></label>
+    </div></div>
+  <div class="field" id="${p}-freqbox" hidden><span class="lbl">Fréquence</span>
+    <div class="freq"><span>Tous les</span><input type="number" id="${p}-every" min="1" max="99" value="1" aria-label="Intervalle">
+      <select id="${p}-unit" aria-label="Unité"><option value="day">jour(s)</option><option value="week" selected>semaine(s)</option><option value="month">mois</option></select></div>
+    <div class="freq" id="${p}-limbox"><span>Au plus tard le (facultatif)</span>
+      <select id="${p}-limw" aria-label="Jour limite de la semaine"><option value="">—</option><option value="1">lundi</option><option value="2">mardi</option><option value="3">mercredi</option><option value="4">jeudi</option><option value="5">vendredi</option><option value="6">samedi</option><option value="7">dimanche</option></select>
+      <input type="number" id="${p}-limm" min="1" max="31" placeholder="—" aria-label="Jour limite du mois"><span id="${p}-limms">du mois</span></div></div>
+  <div class="row2">
+    <label class="field" id="${p}-duebox"><span>Pour le (facultatif)</span><input type="date" id="${p}-due"></label>
+    <label class="field"><span>Durée estimée</span><select id="${p}-effort"><option value="">—</option><option value="short">Rapide (moins de 30 min)</option><option value="medium">Moyenne (environ 1 h)</option><option value="long">Longue (2 h et plus)</option></select></label>
+  </div>
+  <div class="checks">
+    <label class="check"><input type="checkbox" id="${p}-imp"> Important</label>
+    <label class="check"><input type="checkbox" id="${p}-duo"> À faire à deux</label>
+  </div>
+  <label class="field"><span>Note (facultatif)</span><textarea id="${p}-note" maxlength="400" placeholder="Détail, lien, matériel…"></textarea></label>`;}
+function mountOpts(el,p){el.innerHTML=optsHTML(p);
+  const sync=()=>{const rec=$("#"+p+"-kind-rec").checked;$("#"+p+"-freqbox").hidden=!rec;$("#"+p+"-duebox").hidden=rec;
+    const u=$("#"+p+"-unit").value;$("#"+p+"-limbox").hidden=u==="day";$("#"+p+"-limw").hidden=u!=="week";
+    $("#"+p+"-limm").hidden=u!=="month";$("#"+p+"-limms").hidden=u!=="month";};
+  el.querySelectorAll('input[name="'+p+'-kind"]').forEach(r=>r.addEventListener("change",sync));
+  $("#"+p+"-unit").addEventListener("change",sync);sync();
+  return{
+    read(){const rec=$("#"+p+"-kind-rec").checked;
+      const every=Math.min(99,Math.max(1,parseInt($("#"+p+"-every").value,10)||1));
+      const unit=$("#"+p+"-unit").value;
+      const lim=!rec?null:unit==="week"?(parseInt($("#"+p+"-limw").value,10)||null):unit==="month"?(Math.min(31,Math.max(1,parseInt($("#"+p+"-limm").value,10)||0))||null):null;
+      return{kind:rec?"recurring":"once",every:rec?every:null,unit:rec?unit:null,limit:lim,
+        due:rec?null:($("#"+p+"-due").value||null),effort:$("#"+p+"-effort").value||null,
+        important:$("#"+p+"-imp").checked,duo:$("#"+p+"-duo").checked,note:$("#"+p+"-note").value.trim()||null};},
+    write(t){$("#"+p+"-kind-"+(t.kind==="recurring"?"rec":"once")).checked=true;
+      $("#"+p+"-every").value=t.every||1;$("#"+p+"-unit").value=t.unit||"week";$("#"+p+"-due").value=t.due||"";
+      $("#"+p+"-limw").value=t.unit==="week"&&t.limit?String(t.limit):"";$("#"+p+"-limm").value=t.unit==="month"&&t.limit?t.limit:"";
+      $("#"+p+"-effort").value=t.effort||"";$("#"+p+"-imp").checked=!!t.important;$("#"+p+"-duo").checked=!!t.duo;
+      $("#"+p+"-note").value=t.note||"";sync();},
+    reset(){this.write({kind:"once"});}
+  };}
+const addOpts=mountOpts($("#add-opts"),"add");
+const edOpts=mountOpts($("#ed-opts"),"ed");
+
+/* ---------- monkey ---------- */
+const PRAISE=["Et une de moins. Bien joué !","Petit pas, vrai progrès.","C'est noté, c'est fait.","Tu avances bien, continue comme ça.","Voilà qui est fait. Respire un coup.","Une chose à la fois, et ça avance."];
+function hop(){const m=$("#monkey");m.classList.remove("hop");void m.getBoundingClientRect();m.classList.add("hop");}
+function say(html,ms){transient=html;renderBubble();clearTimeout(say.t);if(ms)say.t=setTimeout(()=>{transient=null;renderBubble();},ms);}
+function greeting(){const h=new Date().getHours(),n=getName(),who=n?" "+esc(n):"";
+  return h<6?"Encore debout"+(n?", "+esc(n):"")+" ?":h<12?"Bonjour"+who+" !":h<18?"Salut"+who+" !":"Bonsoir"+who+" !";}
+function summaryHTML(){
+  if(!loaded)return "<p>Je prépare ta liste…</p>";
+  if(!tasks.length)return "<p><strong>"+greeting()+"</strong> Ta liste est vide pour l'instant.</p><p>Écris ta première tâche dans le champ « Ajouter une tâche ». Je m'en souviens pour toi.</p>";
+  const now=groups().now, imp=now.filter(t=>t.important).length, late=now.filter(t=>{const dl=t.kind==="recurring"?deadlineOf(t):t.due;return dl&&diff(today(),dl)<0;}).length;
+  if(!now.length)return "<p><strong>"+greeting()+"</strong> Rien ne t'attend pour l'instant.</p><p>Profite, tu l'as mérité.</p>";
+  let s="<p><strong>"+greeting()+"</strong> "+(now.length===1?"Une chose t'attend":now.length+" choses t'attendent");
+  if(imp)s+=", dont "+(imp===1?"une importante":imp+" importantes");
+  s+=".</p><p>"+(late?"Pas de stress pour les retards : commence par la plus simple.":"Une à la fois, ça suffit largement.")+"</p>";return s;}
+const HELP="<p><strong>Ponctuelle</strong> : à faire une fois. Quand tu la coches, elle va dans « Fait ».</p><p><strong>Récurrente</strong> : elle revient toute seule selon sa fréquence. Coche-la et elle attend dans « Plus tard » jusqu'à la prochaine fois. Une tâche hebdomadaire revient dès le lundi suivant : elle est à faire une fois par semaine, quel que soit le jour. Une récurrente n'est en retard que si tu lui as donné une limite (par exemple « au plus tard le 5 du mois » ou « au plus tard le vendredi »).</p><p><strong>En retard</strong> : seulement quand une date limite est dépassée.</p><p><strong>Cochée par erreur ?</strong> Touche à nouveau sa coche verte (dans « Plus tard » ou « Fait ») : elle revient dans « À faire ».</p><p>Touche une tâche pour la modifier.</p><p><strong>Tes données</strong> restent sur cet appareil. Pense à exporter une sauvegarde de temps en temps, dans « Réglages et sauvegarde » en bas de la page.</p>";
+function renderBubble(){$("#bubble").innerHTML=helpOpen?HELP:(transient||summaryHTML());}
+$("#monkeyBtn").addEventListener("click",()=>{helpOpen=!helpOpen;transient=null;hop();renderBubble();});
+
+/* ---------- grouping & render ---------- */
+function groups(){
+  const t0=today(), now=[], later=[], done=[];
+  for(const t of tasks){
+    if(t.kind==="recurring"){(diff(t0,nextDue(t))<=0?now:later).push(t);}
+    else (t.done?done:now).push(t);
+  }
+  const key=t=>t.kind==="recurring"?(deadlineOf(t)||(nextDue(t)<t0?t0:nextDue(t))):(t.due||"9999-12-31");
+  now.sort((a,b)=>(b.important-a.important)||key(a).localeCompare(key(b))||(a.createdTs||0)-(b.createdTs||0));
+  later.sort((a,b)=>nextDue(a).localeCompare(nextDue(b)));
+  done.sort((a,b)=>(b.doneAt||"").localeCompare(a.doneAt||""));
+  return{now,later,done};}
+const pass=t=>filter==="all"||(filter==="once"&&t.kind!=="recurring")||(filter==="rec"&&t.kind==="recurring")||(filter==="duo"&&t.duo);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function rowHTML(t,section){
+  const tags=[];
+  if(t.important)tags.push('<span class="tag star">Important</span>');
+  if(t.kind==="recurring"){tags.push('<span class="tag rec">↻ '+freqLabel(t)+esc(limitLabel(t))+'</span>');
+    if(section==="later"){const w=whenTag(nextDue(t));tags.push('<span class="tag">Revient '+w.txt.toLowerCase()+'</span>');}
+    else{const dl=deadlineOf(t);
+      if(!dl)tags.push('<span class="tag today">À faire</span>');
+      else{const d=diff(today(),dl);
+        tags.push(d<0?'<span class="tag late">En retard de '+(-d)+' j</span>':d===0?'<span class="tag today">Limite aujourd\'hui</span>':'<span class="tag today">À faire avant le '+shortDate(dl)+'</span>');}}}
+  else if(t.done){tags.push('<span class="tag">Fait le '+shortDate(t.doneAt||today())+'</span>');}
+  else if(t.due){const w=whenTag(t.due);tags.push('<span class="tag '+w.cls+'">'+w.txt+'</span>');}
+  if(t.effort&&EFFORT[t.effort])tags.push('<span class="tag">'+EFFORT[t.effort]+'</span>');
+  if(t.duo)tags.push('<span class="tag">À deux</span>');
+  const isDone=section==="done", isLater=section==="later";
+  const lbl=isDone?"Remettre à faire":isLater?"Décocher (cochée par erreur)":"Marquer comme fait";
+  return '<li class="task'+(isDone?" done":isLater?" checked":"")+'" data-id="'+esc(t.id)+'">'+
+    '<button class="tick" type="button" data-act="tick" aria-label="'+lbl+' : '+esc(t.title)+'">'+CHECK+'</button>'+
+    '<button class="body" type="button" data-act="edit" aria-label="Modifier : '+esc(t.title)+'"><div class="title">'+esc(t.title)+'</div>'+
+    (tags.length?'<div class="meta">'+tags.join("")+'</div>':'')+(t.note?'<div class="note">'+esc(t.note)+'</div>':'')+'</button></li>';}
+function render(){
+  const g=groups(), now=g.now.filter(pass), later=g.later.filter(pass), done=g.done.filter(pass);
+  $("#c-now").textContent=loaded?now.length:"";
+  $("#l-now").innerHTML=!loaded?'<li><p class="empty-line">Chargement…</p></li>':
+    now.length?now.map(t=>rowHTML(t,"now")).join(""):'<li><p class="empty-line">'+(tasks.length?"Rien à faire ici pour le moment.":"Ta première tâche apparaîtra ici.")+'</p></li>';
+  $("#s-later").hidden=!later.length;$("#c-later").textContent=later.length;$("#l-later").innerHTML=later.map(t=>rowHTML(t,"later")).join("");
+  $("#s-done").hidden=!done.length;$("#c-done").textContent=done.length;$("#l-done").innerHTML=done.map(t=>rowHTML(t,"done")).join("");
+  renderBubble();}
+function renderDate(){$("#dateLine").textContent=(s=>s.charAt(0).toUpperCase()+s.slice(1))(longDate(today()));}
+
+/* ---------- writes ---------- */
+const byId=id=>tasks.find(t=>t.id===id);
+function status(msg){const el=$("#status");el.textContent=msg||"";el.hidden=!msg;}
+async function write(fn){try{await fn();status("");}catch(e){
+  status(e&&e.code==="quota_exceeded"?"Ta liste est pleine : supprime quelques tâches faites pour en ajouter d'autres.":"La modification n'a pas pu être enregistrée sur cet appareil. Vérifie que ton navigateur autorise le stockage des données.");throw e;}}
+function clean(o){const r={};for(const k in o)if(k!=="id")r[k]=o[k]===undefined?null:o[k];return r;}
+
+$("#moreBtn").addEventListener("click",()=>{const o=$("#add-opts");o.hidden=!o.hidden;$("#moreBtn").setAttribute("aria-expanded",String(!o.hidden));
+  $("#moreBtn").textContent=o.hidden?"+ Options (récurrence, durée…)":"− Moins d'options";});
+$("#addForm").addEventListener("submit",async e=>{e.preventDefault();
+  const title=$("#add-title").value.trim();if(!title){$("#add-title").focus();return;}
+  const o=addOpts.read();
+  const doc={title,...o,lastDone:null,done:false,doneAt:null,createdAt:today(),createdTs:Date.now()};
+  $("#addBtn").disabled=true;
+  try{await write(()=>col.add(doc));$("#add-title").value="";addOpts.reset();
+    say("<p>C'est noté : <strong>"+esc(title)+"</strong>.</p>",4000);hop();}catch(_){}
+  $("#addBtn").disabled=false;$("#add-title").focus();});
+
+let undoState=null;
+function toast(msg,undo){$("#toastMsg").textContent=msg;$("#toastUndo").hidden=!undo;$("#toast").hidden=false;undoState=undo||null;clearTimeout(toast.t);toast.t=setTimeout(()=>{$("#toast").hidden=true;undoState=null;},5000);}
+$("#toastUndo").addEventListener("click",async()=>{const u=undoState;undoState=null;$("#toast").hidden=true;if(u)try{await write(u);}catch(_){}});
+
+async function tick(t,section){
+  const ref=col.doc(t.id);
+  if(section==="done"){await write(()=>ref.update({done:false,doneAt:null}));toast("Remise dans « À faire ».",()=>ref.update({done:true,doneAt:t.doneAt||today()}));return;}
+  if(section==="later"){const cur=t.lastDone||null,before=t.prevDone||null;
+    await write(()=>ref.update({lastDone:before,prevDone:null}));
+    toast("Décochée : elle est de nouveau à faire.",()=>ref.update({lastDone:cur,prevDone:before}));
+    say("<p>Pas de souci, je l'ai remise dans « À faire ».</p>",4500);return;}
+  if(t.kind==="recurring"){const prev=t.lastDone||null,prev2=t.prevDone||null;
+    await write(()=>ref.update({lastDone:today(),prevDone:prev}));
+    toast("Fait ! Elle revient "+whenTag(nextDue({...t,lastDone:today()})).txt.toLowerCase()+".",()=>ref.update({lastDone:prev,prevDone:prev2}));}
+  else{await write(()=>ref.update({done:true,doneAt:today()}));toast("Bien joué !",()=>ref.update({done:false,doneAt:null}));}
+  say("<p>"+PRAISE[Math.floor(Math.random()*PRAISE.length)]+"</p>",5000);hop();}
+
+document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;
+  const li=b.closest("li[data-id]");const t=li&&byId(li.dataset.id);if(!t)return;
+  const section=li.closest("#l-done")?"done":li.closest("#l-later")?"later":"now";
+  if(b.dataset.act==="tick")tick(t,section).catch(()=>{});else openEdit(t);});
+
+document.querySelectorAll(".chip-f").forEach(c=>c.addEventListener("click",()=>{filter=c.dataset.f;
+  document.querySelectorAll(".chip-f").forEach(x=>x.setAttribute("aria-pressed",String(x===c)));render();}));
+
+/* ---------- editor ---------- */
+let lastFocus=null;
+function openEdit(t){editingId=t.id;lastFocus=document.activeElement;$("#ed-title").value=t.title;edOpts.write(t);
+  const del=$("#ed-del");del.classList.remove("armed");del.textContent="Supprimer";$("#overlay").hidden=false;$("#ed-title").focus();}
+function closeEdit(){$("#overlay").hidden=true;editingId=null;if(lastFocus)lastFocus.focus();}
+$("#ed-cancel").addEventListener("click",closeEdit);
+$("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeEdit();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#overlay").hidden)closeEdit();});
+$("#editForm").addEventListener("submit",async e=>{e.preventDefault();const t=byId(editingId);if(!t)return closeEdit();
+  const title=$("#ed-title").value.trim();if(!title)return;const o=edOpts.read();
+  const next={...t,title,...o};
+  if(o.kind==="recurring"&&t.kind!=="recurring"){next.done=false;next.doneAt=null;}
+  try{await write(()=>col.doc(t.id).set(clean(next)));closeEdit();}catch(_){}});
+$("#ed-del").addEventListener("click",async()=>{const b=$("#ed-del");
+  if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="Confirmer la suppression";return;}
+  const t=byId(editingId);if(!t)return closeEdit();const copy=clean(t);
+  try{await write(()=>col.doc(t.id).delete());closeEdit();toast("Tâche supprimée.",()=>col.doc(t.id).set(copy));}catch(_){}});
+
+/* ---------- prénom (premier lancement) ---------- */
+$("#welMonkey").appendChild((()=>{const c=$("#monkey").cloneNode(true);c.removeAttribute("id");c.removeAttribute("class");return c;})());
+function openWelcome(){$("#wel-name").value=getName()||"";$("#welcome").hidden=false;$("#wel-name").focus();}
+function closeWelcome(name){setName(name);$("#welcome").hidden=true;render();
+  say(name?"<p>Enchanté, <strong>"+esc(name)+"</strong> ! Écris ta première tâche juste à côté.</p>":"<p>Pas de souci. Écris ta première tâche juste à côté.</p>",6000);hop();}
+$("#welcomeForm").addEventListener("submit",e=>{e.preventDefault();closeWelcome($("#wel-name").value.trim().slice(0,40));});
+$("#wel-skip").addEventListener("click",()=>closeWelcome(getName()||""));
+$("#renameBtn").addEventListener("click",openWelcome);
+
+/* ---------- export / import ---------- */
+$("#exportBtn").addEventListener("click",()=>{
+  const data={app:"ma-liste",version:1,exportedAt:new Date().toISOString(),name:getName()||"",tasks};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="ma-liste-sauvegarde-"+today()+".json";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast("Sauvegarde exportée ("+tasks.length+" tâche"+(tasks.length>1?"s":"")+").");});
+$("#importBtn").addEventListener("click",()=>$("#importFile").click());
+$("#importFile").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  try{const data=JSON.parse(await f.text());const list=Array.isArray(data)?data:data&&data.tasks;
+    if(!Array.isArray(list))throw new Error("format");
+    const imported=list.filter(t=>t&&typeof t.title==="string").map(t=>({...t,id:typeof t.id==="string"?t.id:newId()}));
+    const previous=tasks;
+    await write(()=>run(()=>commit(imported)));
+    if(data&&typeof data.name==="string"&&data.name&&!getName())setName(data.name);
+    render();
+    toast("Sauvegarde importée ("+imported.length+" tâche"+(imported.length>1?"s":"")+").",()=>run(()=>commit(previous)));
+  }catch(_){toast("Ce fichier n'est pas une sauvegarde de Ma liste.");}});
+
+/* ---------- boot ---------- */
+tasks=loadTasks();loaded=true;renderDate();render();
+window.addEventListener("storage",e=>{if(e.key===KEY){tasks=loadTasks();render();}});
+/* À minuit ou au retour sur l'appli, on recalcule les échéances */
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){renderDate();render();}});
+if(getName()===null)openWelcome();
+else if(new URLSearchParams(location.search).get("action")==="add")$("#add-title").focus();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+})();
+</script>
+</body>
+</html>
